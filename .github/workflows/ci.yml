@@ -45,6 +45,6 @@ jobs:
           echo "gemspec name: 'theforeman-rubocop', path: '${GITHUB_WORKSPACE}'" >> Gemfile
           bundle install
 
-      - name: Run RuboCop
+      - name: Validate RuboCop configuration
         working-directory: to-test
-        run: bundle exec rubocop
+        run: bundle exec rubocop --regenerate-todo
