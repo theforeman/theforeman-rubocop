@@ -23,6 +23,8 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = '>= 2.7', '< 4'
 
   spec.add_dependency 'rubocop', '~> 1.64.0'
+  spec.add_dependency 'rubocop-capybara', '~> 2.21.0'
+  spec.add_dependency 'rubocop-factory_bot', '~> 2.26.0'
   spec.add_dependency 'rubocop-graphql', '~> 1.4.0'
   spec.add_dependency 'rubocop-minitest', '~> 0.33.0'
   spec.add_dependency 'rubocop-performance', '~> 1.19.0'

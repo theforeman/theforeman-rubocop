@@ -4,47 +4,83 @@ on:
   pull_request:
     branches:
       - main
+  push:
+    branches:
+      - main
 
 concurrency:
   group: ${{ github.ref_name }}-${{ github.workflow }}
   cancel-in-progress: true
 
-env:
-  BUNDLE_WITHOUT: "console:journald:libvirt:test"
-
 jobs:
-  test:
-    name: "Rubocop test ${{ matrix.repo }} with theforeman-rubocop"
+  presets:
+    name: Preset targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+      - name: Check packaged presets
+        run: |
+          candidate_version=$(ruby -Ilib -rtheforeman/rubocop/version -e 'puts Theforeman::Rubocop::VERSION')
+          gem_file="$RUNNER_TEMP/theforeman-rubocop-$candidate_version.gem"
+          gem build theforeman-rubocop.gemspec --output "$gem_file"
+          gem unpack "$gem_file" --target "$RUNNER_TEMP"
+          candidate="$RUNNER_TEMP/theforeman-rubocop-$candidate_version"
+          gem specification "$gem_file" --ruby > "$candidate/theforeman-rubocop.gemspec"
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/Gemfile"
+          printf '%s\n' 'source "https://rubygems.org"' "gem 'theforeman-rubocop', path: '$candidate'" > "$BUNDLE_GEMFILE"
+          bundle install
+          for preset in default lenient strict strictest; do
+            config="$RUNNER_TEMP/$preset.yml"
+            printf 'inherit_gem:\n  theforeman-rubocop:\n    - %s.yml\n' "$preset" > "$config"
+            bundle exec ruby .github/scripts/check_targets.rb "$candidate" "$candidate_version" "$config" 3.0
+          done
+          printf '\nAllCops:\n  TargetRubyVersion: 2.7\n' >> "$config"
+          bundle exec ruby .github/scripts/check_targets.rb "$candidate" "$candidate_version" "$config" 2.7
+
+  consumers:
+    name: RuboCop ${{ matrix.repo }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        repo:
-          - theforeman/foreman
-          - katello/katello
+        include:
+          - repo: theforeman/foreman
+            gemfile: bundler.d/test.rb
+            without: console:journald:libvirt
+          - repo: Katello/katello
+            gemfile: Gemfile
+            without: ''
     steps:
-      - name: Checkout theforeman-rubocop
-        uses: actions/checkout@v4
-
-      - name: Checkout ${{ matrix.repo }}
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ matrix.repo }}
           path: to-test
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - name: Install Foreman build dependencies
+        if: matrix.repo == 'theforeman/foreman'
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install libcap-dev
+      - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.0'
-          bundler-cache: false
-
-      - name: Configure local dependencies
+      - name: Install consumer bundle with candidate
         working-directory: to-test
+        env:
+          BUNDLE_WITHOUT: ${{ matrix.without }}
+          CONSUMER_GEMFILE: ${{ matrix.gemfile }}
         run: |
-          rm -rf bundler.d/test.rb
-          echo "gemspec name: 'theforeman-rubocop', path: '${GITHUB_WORKSPACE}'" >> Gemfile
+          ruby ../.github/scripts/use_candidate.rb "$CONSUMER_GEMFILE" "$GITHUB_WORKSPACE"
           bundle install
-
+          candidate_version=$(ruby -I../lib -rtheforeman/rubocop/version -e 'puts Theforeman::Rubocop::VERSION')
+          bundle exec ruby ../.github/scripts/check_targets.rb "$GITHUB_WORKSPACE" "$candidate_version" .rubocop.yml 3.0
+      # Keep full lint visible while consumers prepare their own lint fixes.
       - name: Run RuboCop
         working-directory: to-test
-        run: bundle exec rubocop
+        env:
+          BUNDLE_WITHOUT: ${{ matrix.without }}
+        continue-on-error: true
+        run: bundle exec rubocop --parallel

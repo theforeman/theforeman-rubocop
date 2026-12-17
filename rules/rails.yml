@@ -5,7 +5,7 @@ require:
   - rubocop-graphql
 
 AllCops:
-  TargetRailsVersion: 6.1
+  TargetRailsVersion: 7.0
 
 Rails:
   Enabled: true
