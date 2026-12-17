@@ -1,16 +1,26 @@
 name: Publish RubyGem
 
 on:
-  create:
-      tags:
-      - v*
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 jobs:
   publish_rubygems:
     name: Build + Publish on RubyGems
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+      - name: Check release tag
+        run: |
+          version=$(ruby -Ilib -rtheforeman/rubocop/version -e 'puts Theforeman::Rubocop::VERSION')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            printf 'Tag %s does not match gem version %s\n' "$GITHUB_REF_NAME" "$version" >&2
+            exit 1
+          fi
       - name: Publish to RubyGems
         uses: dawidd6/action-publish-gem@v1
         with:
