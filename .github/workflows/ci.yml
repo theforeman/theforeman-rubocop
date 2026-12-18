@@ -45,6 +45,10 @@ jobs:
           echo "gemspec name: 'theforeman-rubocop', path: '${GITHUB_WORKSPACE}'" >> Gemfile
           bundle install
 
+      - name: Test shared cops
+        working-directory: to-test
+        run: bundle exec ruby "${GITHUB_WORKSPACE}/test/rubocop/cop/foreman/gettext_interpolation_test.rb"
+
       - name: Run RuboCop
         working-directory: to-test
         run: bundle exec rubocop

@@ -1,0 +1,5 @@
+require:
+  - rubocop/cop/foreman/gettext_interpolation
+
+Foreman/GettextInterpolation:
+  Enabled: true
