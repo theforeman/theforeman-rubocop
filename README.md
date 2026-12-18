@@ -58,6 +58,19 @@ inherit_gem:
     - strictest.yml
 ```
 
+### Literal gettext messages
+
+Projects that use gettext can enable the `Foreman/GettextInterpolation` cop by inheriting `rules/gettext.yml` alongside their regular shared config:
+
+```yaml
+inherit_gem:
+  theforeman-rubocop:
+    - lenient.yml
+    - rules/gettext.yml
+```
+
+The cop requires gettext message strings to be literal so extraction can find them. Pass dynamic values through formatting placeholders. Check and fix existing offenses before enabling the rule.
+
 ### Choose just some cops
 
 Cops are splited in categories for your convenience, so you can opt-out some cops.
